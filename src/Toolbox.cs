@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -12,6 +13,8 @@ namespace SmoothRig
         public string Licence;
         public string Purpose;
         public string Url;
+        public string Repo;
+        public string Asset;
         public string Status;
     }
 
@@ -21,6 +24,7 @@ namespace SmoothRig
         {
             return new List<ToolboxEntry>
             {
+                Entry("OmniDL", "", "GPL-3.0", "Downloads videos and files from many sites", "https://github.com/noormdgolam/OmniDL", "noormdgolam/OmniDL", "OmniDL-Pro.exe"),
                 Entry("Bulk Crap Uninstaller", "Klocman.BulkCrapUninstaller", "Apache-2.0", "Removes many programs at once, with leftovers", "https://github.com/BCUninstaller/Bulk-Crap-Uninstaller"),
                 Entry("UniGetUI", "Devolutions.UniGetUI", "MIT", "Installs and updates programs from many sources", "https://github.com/Devolutions/UniGetUI"),
                 Entry("WinDirStat", "WinDirStat.WinDirStat", "GPL-3.0", "Shows what fills a drive as a map", "https://github.com/windirstat/windirstat"),
@@ -34,7 +38,7 @@ namespace SmoothRig
             };
         }
 
-        static ToolboxEntry Entry(string name, string id, string licence, string purpose, string url)
+        static ToolboxEntry Entry(string name, string id, string licence, string purpose, string url, string repo = null, string asset = null)
         {
             return new ToolboxEntry
             {
@@ -43,8 +47,21 @@ namespace SmoothRig
                 Licence = licence,
                 Purpose = purpose,
                 Url = url,
+                Repo = repo,
+                Asset = asset,
                 Status = "Unknown"
             };
+        }
+
+        internal static bool IsGitHub(ToolboxEntry e)
+        {
+            return e != null && !string.IsNullOrEmpty(e.Repo) && !string.IsNullOrEmpty(e.Asset);
+        }
+
+        internal static string TargetPath(ToolboxEntry e)
+        {
+            if (!IsGitHub(e)) return null;
+            return Path.Combine(Path.Combine(Util.Local, "Programs"), Path.Combine(e.Name, e.Asset));
         }
 
         internal static bool ContainsPackageId(string output, string id)
@@ -60,6 +77,12 @@ namespace SmoothRig
 
         internal static void RefreshStatuses(List<ToolboxEntry> entries, Action<string> log)
         {
+            foreach (ToolboxEntry e in entries)
+            {
+                if (IsGitHub(e))
+                    e.Status = File.Exists(TargetPath(e)) ? "Installed" : "Not installed";
+            }
+
             var sb = new StringBuilder();
             var lines = new List<string>();
             int code = Util.Run(Winget.Exe, "list --accept-source-agreements", l =>
@@ -70,13 +93,15 @@ namespace SmoothRig
 
             if (code == -1)
             {
-                foreach (ToolboxEntry e in entries) e.Status = "Unknown";
+                foreach (ToolboxEntry e in entries)
+                    if (!IsGitHub(e)) e.Status = "Unknown";
                 throw new Exception("winget is not installed. Install \"App Installer\" from the Microsoft Store.");
             }
 
             if (code != 0)
             {
-                foreach (ToolboxEntry e in entries) e.Status = "Unknown";
+                foreach (ToolboxEntry e in entries)
+                    if (!IsGitHub(e)) e.Status = "Unknown";
                 if (log != null)
                 {
                     foreach (string l in lines)
@@ -87,7 +112,10 @@ namespace SmoothRig
 
             string all = sb.ToString();
             foreach (ToolboxEntry e in entries)
-                e.Status = ContainsPackageId(all, e.Id) ? "Installed" : "Not installed";
+            {
+                if (!IsGitHub(e))
+                    e.Status = ContainsPackageId(all, e.Id) ? "Installed" : "Not installed";
+            }
         }
 
         internal static int Install(string id, Action<string> log)

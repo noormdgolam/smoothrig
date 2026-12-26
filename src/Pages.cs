@@ -501,8 +501,10 @@ namespace SmoothRig
         List<ToolboxEntry> toolboxEntries;
         ListView toolboxList;
         TextBox toolboxLog;
-        FlatButton toolboxInstallBtn, toolboxOpenBtn, toolboxRefreshBtn;
+        Label toolboxStatus;
+        FlatButton toolboxInstallBtn, toolboxLaunchBtn, toolboxOpenBtn, toolboxRefreshBtn;
         bool toolboxBusy;
+        CancellationTokenSource toolboxCts;
 
         Control BuildToolbox()
         {
@@ -510,6 +512,7 @@ namespace SmoothRig
             toolboxList = NewList(false, true,
                 "Name", 175, "What it is for", 300, "Licence", 95, "Winget ID", 220, "Status", 110);
             toolboxList.MultiSelect = false;
+            toolboxList.SelectedIndexChanged += delegate { UpdateToolboxButtons(); };
 
             if (toolboxEntries.Count == 0)
             {
@@ -522,40 +525,88 @@ namespace SmoothRig
                     var li = new ListViewItem(e.Name) { Tag = e, UseItemStyleForSubItems = false };
                     li.SubItems.Add(e.Purpose);
                     li.SubItems.Add(e.Licence);
-                    li.SubItems.Add(e.Id);
+                    li.SubItems.Add(string.IsNullOrEmpty(e.Id) ? "\u2014" : e.Id);
                     li.SubItems.Add(e.Status).ForeColor = Theme.Muted;
                     toolboxList.Items.Add(li);
                 }
             }
 
-            toolboxInstallBtn = new FlatButton("Install", true);
+            toolboxInstallBtn = new FlatButton("Download", true);
+            toolboxInstallBtn.Text = "Install";
             toolboxInstallBtn.Click += delegate { InstallToolboxSelected(); };
+            toolboxLaunchBtn = new FlatButton("Open", false);
+            toolboxLaunchBtn.Click += delegate { LaunchToolboxSelected(); };
             toolboxOpenBtn = new FlatButton("Open project page", false);
             toolboxOpenBtn.Click += delegate { OpenToolboxPage(); };
             toolboxRefreshBtn = new FlatButton("Refresh", false);
             toolboxRefreshBtn.Click += delegate { LoadToolbox(); };
 
             toolboxLog = NewLog();
-            toolboxLog.Text = "Nothing here is bundled. Clicking Install uses Windows Package Manager (winget) to install from the winget source." + Environment.NewLine;
+            toolboxLog.Text = "Nothing here is bundled. Clicking Install uses winget; OmniDL is downloaded from its official GitHub release only when you confirm." + Environment.NewLine;
             Control logCard = Card(toolboxLog, 10);
-            logCard.Height = S(130);
+            logCard.Height = S(115);
+            toolboxStatus = NewLabel("", 24);
 
-            return Page("Toolbox", "Well-known open-source tools for jobs this program does not do itself, installed on demand via winget.",
-                new Control[] { Toolbar(toolboxInstallBtn, toolboxOpenBtn, toolboxRefreshBtn), Spacer(12) },
-                Card(toolboxList, 1), Spacer(10), logCard);
+            UpdateToolboxButtons();
+
+            return Page("Toolbox", "Well-known open-source tools for jobs this program does not do itself, installed on demand via winget or official GitHub releases.",
+                new Control[] { Toolbar(toolboxInstallBtn, toolboxLaunchBtn, toolboxOpenBtn, toolboxRefreshBtn), Spacer(12) },
+                Card(toolboxList, 1), Spacer(10), logCard, Spacer(4), toolboxStatus);
+        }
+
+        ToolboxEntry SelectedToolboxEntry()
+        {
+            if (toolboxList == null || toolboxList.SelectedItems.Count == 0) return null;
+            return toolboxList.SelectedItems[0].Tag as ToolboxEntry;
+        }
+
+        void UpdateToolboxButtons()
+        {
+            if (toolboxCts != null)
+            {
+                toolboxInstallBtn.Text = "Cancel";
+                toolboxInstallBtn.Enabled = true;
+                toolboxLaunchBtn.Enabled = false;
+                toolboxOpenBtn.Enabled = false;
+                toolboxRefreshBtn.Enabled = false;
+                return;
+            }
+            toolboxInstallBtn.Enabled = !toolboxBusy;
+            toolboxOpenBtn.Enabled = !toolboxBusy;
+            toolboxRefreshBtn.Enabled = !toolboxBusy;
+
+            ToolboxEntry entry = SelectedToolboxEntry();
+            bool isGitHub = ToolboxCatalog.IsGitHub(entry);
+            toolboxInstallBtn.Text = isGitHub ? "Download" : "Install";
+            string target = isGitHub ? ToolboxCatalog.TargetPath(entry) : null;
+            toolboxLaunchBtn.Enabled = !toolboxBusy && isGitHub && !string.IsNullOrEmpty(target) && File.Exists(target);
+        }
+
+        void UpdateToolboxListStatuses()
+        {
+            foreach (ListViewItem li in toolboxList.Items)
+            {
+                var entry = li.Tag as ToolboxEntry;
+                if (entry == null) continue;
+                ListViewItem.ListViewSubItem sub = li.SubItems[4];
+                sub.Text = entry.Status;
+                if (entry.Status == "Installed") sub.ForeColor = Theme.Good;
+                else if (entry.Status == "Not installed") sub.ForeColor = Theme.Muted;
+                else sub.ForeColor = Color.FromArgb(180, 110, 0);
+            }
         }
 
         void SetToolboxBusy(bool busy)
         {
             toolboxBusy = busy;
-            toolboxInstallBtn.Enabled = toolboxRefreshBtn.Enabled = !busy;
+            UpdateToolboxButtons();
         }
 
         async void LoadToolbox()
         {
             if (toolboxBusy) return;
             SetToolboxBusy(true);
-            Log(toolboxLog, "Checking installed tools via winget\u2026");
+            Log(toolboxLog, "Checking installed tools\u2026");
             foreach (ListViewItem li in toolboxList.Items)
             {
                 if (li.Tag is ToolboxEntry) li.SubItems[4].Text = "\u2026";
@@ -572,16 +623,7 @@ namespace SmoothRig
                 err = ex.Message;
             }
 
-            foreach (ListViewItem li in toolboxList.Items)
-            {
-                var entry = li.Tag as ToolboxEntry;
-                if (entry == null) continue;
-                ListViewItem.ListViewSubItem sub = li.SubItems[4];
-                sub.Text = entry.Status;
-                if (entry.Status == "Installed") sub.ForeColor = Theme.Good;
-                else if (entry.Status == "Not installed") sub.ForeColor = Theme.Muted;
-                else sub.ForeColor = Color.FromArgb(180, 110, 0);
-            }
+            UpdateToolboxListStatuses();
 
             if (err != null) Log(toolboxLog, "Error: " + err);
             else Log(toolboxLog, "Status updated.");
@@ -590,10 +632,16 @@ namespace SmoothRig
 
         async void InstallToolboxSelected()
         {
+            if (toolboxCts != null) { toolboxCts.Cancel(); return; }
             if (toolboxBusy) return;
-            if (toolboxList.SelectedItems.Count == 0) { Info("Select a tool in the list first."); return; }
-            var entry = toolboxList.SelectedItems[0].Tag as ToolboxEntry;
-            if (entry == null) return;
+            ToolboxEntry entry = SelectedToolboxEntry();
+            if (entry == null) { Info("Select a tool in the list first."); return; }
+
+            if (ToolboxCatalog.IsGitHub(entry))
+            {
+                await DownloadGitHubEntry(entry);
+                return;
+            }
 
             string msg = "Install " + entry.Name + "?\n\n" +
                          "Licence: " + entry.Licence + "\n" +
@@ -632,11 +680,97 @@ namespace SmoothRig
             LoadToolbox();
         }
 
+        async Task DownloadGitHubEntry(ToolboxEntry entry)
+        {
+            string targetPath = ToolboxCatalog.TargetPath(entry);
+            toolboxCts = new CancellationTokenSource();
+            CancellationToken token = toolboxCts.Token;
+            SetToolboxBusy(true);
+            toolboxStatus.ForeColor = Theme.Muted;
+            toolboxStatus.Text = "Checking latest GitHub release for " + entry.Name + "\u2026";
+            Log(toolboxLog, "Checking latest GitHub release for " + entry.Name + " (" + entry.Repo + ")\u2026");
+
+            try
+            {
+                GitHubReleaseAsset asset = await Task.Run(() => GitHubDownload.GetLatestAsset(entry.Repo, entry.Asset, token));
+
+                string sizeMb = (asset.Size / (1024.0 * 1024.0)).ToString("0.0") + " MB";
+                string confirmMsg = "Download " + entry.Name + "?\n\n" +
+                                    "Licence: " + entry.Licence + "\n" +
+                                    "Size: " + sizeMb + "\n" +
+                                    "Source: Official GitHub release (" + entry.Url + ")\n" +
+                                    "Save to: " + targetPath + "\n\n" +
+                                    entry.Name + " is a separate program and is not code-signed.";
+
+                if (!Confirm(confirmMsg, "Download " + entry.Name))
+                {
+                    Log(toolboxLog, "Download cancelled.");
+                    toolboxStatus.ForeColor = Theme.Muted;
+                    toolboxStatus.Text = "Download cancelled.";
+                    return;
+                }
+
+                Log(toolboxLog, "Downloading " + entry.Asset + " (" + sizeMb + ") to " + targetPath + "\u2026");
+                IProgress<string> progress = new Progress<string>(s => { if (toolboxCts != null) toolboxStatus.Text = s; });
+
+                await Task.Run(() => GitHubDownload.DownloadAsset(asset, targetPath, delegate(long done, long total)
+                {
+                    double doneMb = done / (1024.0 * 1024.0);
+                    double totalMb = total / (1024.0 * 1024.0);
+                    progress.Report("Downloading " + entry.Asset + ": " + doneMb.ToString("0.0") + " / " + totalMb.ToString("0.0") + " MB");
+                }, token));
+
+                Log(toolboxLog, entry.Name + " downloaded and verified (SHA-256).");
+                toolboxStatus.ForeColor = Theme.Good;
+                toolboxStatus.Text = entry.Name + " downloaded and verified (" + sizeMb + ").";
+            }
+            catch (OperationCanceledException)
+            {
+                Log(toolboxLog, entry.Name + " download cancelled.");
+                toolboxStatus.ForeColor = Theme.Muted;
+                toolboxStatus.Text = "Download cancelled.";
+            }
+            catch (Exception ex)
+            {
+                Log(toolboxLog, "Download failed: " + ex.Message);
+                toolboxStatus.ForeColor = Color.FromArgb(190, 40, 40);
+                toolboxStatus.Text = "Download failed: " + ex.Message;
+            }
+            finally
+            {
+                if (toolboxCts != null) { toolboxCts.Dispose(); toolboxCts = null; }
+                entry.Status = File.Exists(targetPath) ? "Installed" : "Not installed";
+                UpdateToolboxListStatuses();
+                SetToolboxBusy(false);
+            }
+        }
+
+        void LaunchToolboxSelected()
+        {
+            ToolboxEntry entry = SelectedToolboxEntry();
+            if (!ToolboxCatalog.IsGitHub(entry)) return;
+            string path = ToolboxCatalog.TargetPath(entry);
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+            {
+                Info(entry.Name + " is not installed yet.");
+                UpdateToolboxButtons();
+                return;
+            }
+            try
+            {
+                Process.Start("explorer.exe", "\"" + path + "\"");
+            }
+            catch (Exception ex)
+            {
+                Info("Could not open " + entry.Name + ": " + ex.Message);
+            }
+        }
+
         void OpenToolboxPage()
         {
-            if (toolboxList.SelectedItems.Count == 0) { Info("Select a tool in the list first."); return; }
-            var entry = toolboxList.SelectedItems[0].Tag as ToolboxEntry;
-            if (entry == null || string.IsNullOrEmpty(entry.Url)) return;
+            ToolboxEntry entry = SelectedToolboxEntry();
+            if (entry == null) { Info("Select a tool in the list first."); return; }
+            if (string.IsNullOrEmpty(entry.Url)) return;
             if (!entry.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return;
             try { Process.Start(entry.Url); }
             catch (Exception ex) { Info("Could not open browser: " + ex.Message); }

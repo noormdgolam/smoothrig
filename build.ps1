@@ -53,7 +53,7 @@ if (-not (Test-Path $icon)) {
   $bw.Close()
 }
 
-$refs = 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Management.dll', 'System.Windows.Forms.dll', 'System.ServiceProcess.dll', 'Microsoft.CSharp.dll', 'Microsoft.VisualBasic.dll' | ForEach-Object { "/r:$_" }
+$refs = 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Management.dll', 'System.Windows.Forms.dll', 'System.ServiceProcess.dll', 'System.Web.Extensions.dll', 'Microsoft.CSharp.dll', 'Microsoft.VisualBasic.dll' | ForEach-Object { "/r:$_" }
 $sources = Get-ChildItem (Join-Path $PSScriptRoot 'src') -Filter *.cs | ForEach-Object { $_.FullName }
 & $csc /nologo /target:winexe /optimize+ /codepage:65001 "/out:$Out" "/win32icon:$icon" "/win32manifest:$Manifest" $refs $sources
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }

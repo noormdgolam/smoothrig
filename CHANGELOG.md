@@ -20,5 +20,5 @@ First public release of SmoothRig, a portable single-executable Windows 10 and 1
 - **Duplicate Finder:** Content-based duplicate file finder (size, 64 KB MD5, then full MD5) that skips hidden/system entries and moves selected extra copies to the Recycle Bin.
 - **Repair:** Runs built-in Windows repair commands (`sfc /scannow`, `DISM /RestoreHealth`, `chkdsk /scan`, `ipconfig /flushdns`, `netsh` Winsock and IP reset, and restarting Explorer) one at a time after confirmation.
 - **Phone Cleaner:** Cleans Android app caches and closes background apps over ADB (USB or Wi-Fi) when Android `platform-tools` is present.
-- **Toolbox:** Lists 10 third-party open-source tools with installation status detection and optional installation through `winget`.
+- **Toolbox:** Lists 10 third-party open-source tools with installation status detection and optional installation through `winget`, and OmniDL with a checksum-verified download from its GitHub release.
 - **CLI, build, and tests:** `/auto` and `/page N` arguments, settings persistence in `%APPDATA%\SmoothRig\settings.ini`, SDK-free `build.ps1`, Pester 5 test suite, and GitHub Actions build and release workflows with `SHA256SUMS.txt`.

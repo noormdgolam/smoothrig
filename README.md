@@ -15,7 +15,7 @@ Keep your Windows PC running smoothly.
 
 </div>
 
-SmoothRig ("rig" means your PC) is a single portable Windows executable well under 1 MB. There is no installer, no account, no ads, and no telemetry. The program makes no network calls on its own; network access only happens through Windows Update, `winget`, and `adb` when you ask it to check for updates, install a tool, or clean an Android phone.
+SmoothRig ("rig" means your PC) is a single portable Windows executable well under 1 MB. There is no installer, no account, no ads, and no telemetry. The program makes no network calls on its own; network access only happens when you ask for it: Windows Update and `winget` for updates and tools, GitHub if you download OmniDL from the Toolbox, and `adb` for an Android phone on your Wi-Fi.
 
 ## Requirements
 
@@ -40,7 +40,7 @@ SmoothRig ("rig" means your PC) is a single portable Windows executable well und
 | Duplicate Finder | Compares files by size and MD5 content hash to find identical files, then moves the extra copies you select to the Recycle Bin. |
 | Repair | Runs built-in Windows repair commands (`sfc`, `DISM`, `chkdsk /scan`, `ipconfig /flushdns`, `netsh` network reset, and restarting Explorer) one at a time after confirmation. |
 | Phone Cleaner | Uses Android Debug Bridge (`adb`, installed separately) over USB or Wi-Fi to clear app caches and close background apps on an Android phone without uninstalling apps. |
-| Toolbox | Lists 10 open-source utilities you can inspect or install through `winget` when you choose. |
+| Toolbox | Lists 11 open-source programs you can inspect, install through `winget`, or in the case of OmniDL download from its GitHub release, when you choose. |
 
 ## What it will not do
 
@@ -76,10 +76,13 @@ Unticking the checkbox deletes the scheduled task and removes `%ProgramFiles%\Sm
 
 ## Toolbox
 
-The tools below belong to their own authors and are not bundled with SmoothRig. They are installed through Windows Package Manager (`winget`, from the `winget` source) only when you press **Install** and confirm.
+The programs below are separate from SmoothRig, keep their own licences, and are not bundled with it. They are installed through Windows Package Manager (`winget`, from the `winget` source) only when you press **Install** and confirm.
+
+[OmniDL](https://github.com/noormdgolam/OmniDL), a video and file downloader by the author of SmoothRig, is not in `winget`. **Download** fetches it from its official GitHub release, checks the size and SHA-256 published by GitHub, saves it to `%LOCALAPPDATA%\Programs\OmniDL`, and deletes the file if the check fails. **Open** starts it without administrator rights.
 
 | Tool | What it is for | Winget ID | Licence | Project |
 | --- | --- | --- | --- | --- |
+| OmniDL | Downloads videos and files from many sites | GitHub release | GPL-3.0 | [noormdgolam/OmniDL](https://github.com/noormdgolam/OmniDL) |
 | Bulk Crap Uninstaller | Removes many programs at once, with leftovers | `Klocman.BulkCrapUninstaller` | Apache-2.0 | [BCUninstaller/Bulk-Crap-Uninstaller](https://github.com/BCUninstaller/Bulk-Crap-Uninstaller) |
 | UniGetUI | Installs and updates programs from many sources | `Devolutions.UniGetUI` | MIT | [Devolutions/UniGetUI](https://github.com/Devolutions/UniGetUI) |
 | WinDirStat | Shows what fills a drive as a map | `WinDirStat.WinDirStat` | GPL-3.0 | [windirstat/windirstat](https://github.com/windirstat/windirstat) |

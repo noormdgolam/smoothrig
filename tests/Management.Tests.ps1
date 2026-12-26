@@ -11,6 +11,7 @@ BeforeAll {
   $script:Asm = [Reflection.Assembly]::LoadFile([System.IO.Path]::GetFullPath($exe))
   $script:DiskSpaceType = $script:Asm.GetType('SmoothRig.DiskSpaceAnalyzer', $true)
   $script:ToolboxType = $script:Asm.GetType('SmoothRig.ToolboxCatalog', $true)
+  $script:GitHubDownloadType = $script:Asm.GetType('SmoothRig.GitHubDownload', $true)
   $script:RepairType = $script:Asm.GetType('SmoothRig.RepairCatalog', $true)
   $script:PcHealthType = $script:Asm.GetType('SmoothRig.PcHealthReader', $true)
   $script:StaticFlags = [Reflection.BindingFlags]'Public,NonPublic,Static'
@@ -67,16 +68,34 @@ Describe 'DiskSpaceAnalyzer' {
 }
 
 Describe 'ToolboxCatalog' {
-  It 'has 10 entries with unique winget ids and GitHub HTTPS URLs' {
+  It 'has 11 entries with unique names, one GitHub entry without a winget id, and GitHub HTTPS URLs' {
     $entries = $script:ToolboxType.GetMethod('Build', $script:StaticFlags).Invoke($null, $null)
-    $entries.Count | Should -Be 10
+    $entries.Count | Should -Be 11
 
     $entryType = $entries[0].GetType()
+    $nameField = $entryType.GetField('Name')
     $idField = $entryType.GetField('Id')
     $urlField = $entryType.GetField('Url')
+    $repoField = $entryType.GetField('Repo')
+    $assetField = $entryType.GetField('Asset')
 
-    $ids = @($entries | ForEach-Object { $idField.GetValue($_) })
+    $names = @($entries | ForEach-Object { [string]$nameField.GetValue($_) })
+    (@($names | Select-Object -Unique)).Count | Should -Be 11
+
+    $withoutId = @($entries | Where-Object { [string]::IsNullOrWhiteSpace([string]$idField.GetValue($_)) })
+    $withoutId.Count | Should -Be 1
+    [string]$nameField.GetValue($withoutId[0]) | Should -Be 'OmniDL'
+    [string]$repoField.GetValue($withoutId[0]) | Should -Be 'noormdgolam/OmniDL'
+    [string]$assetField.GetValue($withoutId[0]) | Should -Be 'OmniDL-Pro.exe'
+
+    $withId = @($entries | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$idField.GetValue($_)) })
+    $withId.Count | Should -Be 10
+    $ids = @($withId | ForEach-Object { [string]$idField.GetValue($_) })
     (@($ids | Select-Object -Unique)).Count | Should -Be 10
+    foreach ($e in $withId) {
+      [string]::IsNullOrWhiteSpace([string]$repoField.GetValue($e)) | Should -BeTrue
+      [string]::IsNullOrWhiteSpace([string]$assetField.GetValue($e)) | Should -BeTrue
+    }
 
     foreach ($e in $entries) {
       $url = [string]$urlField.GetValue($e)
@@ -94,6 +113,73 @@ Describe 'ToolboxCatalog' {
     $matchMethod.Invoke($null, [object[]]@('Other.WinDirStat.WinDirStat', 'WinDirStat.WinDirStat')) | Should -BeFalse
     $matchMethod.Invoke($null, [object[]]@($exactOutput, 'WinDirStat.WinDirStat')) | Should -BeTrue
     $matchMethod.Invoke($null, [object[]]@('WinDirStat.WinDirStat', 'WinDirStat.WinDirStat')) | Should -BeTrue
+  }
+}
+
+Describe 'GitHubDownload' {
+  It 'selects the matching asset from a release JSON with two assets' {
+    $parseMethod = $script:GitHubDownloadType.GetMethod('ParseReleaseAsset', $script:StaticFlags)
+    $hex = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+    $json = @"
+{
+  "tag_name": "v1.0.0",
+  "assets": [
+    {
+      "name": "OmniDL-Source.zip",
+      "browser_download_url": "https://github.com/noormdgolam/OmniDL/releases/download/v1.0.0/OmniDL-Source.zip",
+      "size": 1000,
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "OmniDL-Pro.exe",
+      "browser_download_url": "https://github.com/noormdgolam/OmniDL/releases/download/v1.0.0/OmniDL-Pro.exe",
+      "size": 12345678,
+      "digest": "sha256:$hex"
+    }
+  ]
+}
+"@
+    $asset = $parseMethod.Invoke($null, [object[]]@($json, 'OmniDL-Pro.exe'))
+    ($null -ne $asset) | Should -BeTrue
+    $t = $asset.GetType()
+    $t.GetField('Name').GetValue($asset) | Should -Be 'OmniDL-Pro.exe'
+    $t.GetField('Url').GetValue($asset) | Should -Be 'https://github.com/noormdgolam/OmniDL/releases/download/v1.0.0/OmniDL-Pro.exe'
+    $t.GetField('Size').GetValue($asset) | Should -Be 12345678
+    $t.GetField('Sha256').GetValue($asset) | Should -Be $hex
+  }
+
+  It 'refuses a missing digest, malformed digest, http URL, and non-github.com host' {
+    $parseMethod = $script:GitHubDownloadType.GetMethod('ParseReleaseAsset', $script:StaticFlags)
+    $validHex = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+
+    $missingDigest = '{"assets":[{"name":"OmniDL-Pro.exe","browser_download_url":"https://github.com/noormdgolam/OmniDL/releases/download/v1.0/OmniDL-Pro.exe","size":1024}]}'
+    $malformedDigest1 = '{"assets":[{"name":"OmniDL-Pro.exe","browser_download_url":"https://github.com/noormdgolam/OmniDL/releases/download/v1.0/OmniDL-Pro.exe","size":1024,"digest":"sha256:1234"}]}'
+    $malformedDigest2 = '{"assets":[{"name":"OmniDL-Pro.exe","browser_download_url":"https://github.com/noormdgolam/OmniDL/releases/download/v1.0/OmniDL-Pro.exe","size":1024,"digest":"md5:' + $validHex + '"}]}'
+    $malformedDigest3 = '{"assets":[{"name":"OmniDL-Pro.exe","browser_download_url":"https://github.com/noormdgolam/OmniDL/releases/download/v1.0/OmniDL-Pro.exe","size":1024,"digest":"' + $validHex + '"}]}'
+    $httpUrl = '{"assets":[{"name":"OmniDL-Pro.exe","browser_download_url":"http://github.com/noormdgolam/OmniDL/releases/download/v1.0/OmniDL-Pro.exe","size":1024,"digest":"sha256:' + $validHex + '"}]}'
+    $otherHost = '{"assets":[{"name":"OmniDL-Pro.exe","browser_download_url":"https://example.com/noormdgolam/OmniDL/releases/download/v1.0/OmniDL-Pro.exe","size":1024,"digest":"sha256:' + $validHex + '"}]}'
+
+    { $parseMethod.Invoke($null, [object[]]@($missingDigest, 'OmniDL-Pro.exe')) } | Should -Throw
+    { $parseMethod.Invoke($null, [object[]]@($malformedDigest1, 'OmniDL-Pro.exe')) } | Should -Throw
+    { $parseMethod.Invoke($null, [object[]]@($malformedDigest2, 'OmniDL-Pro.exe')) } | Should -Throw
+    { $parseMethod.Invoke($null, [object[]]@($malformedDigest3, 'OmniDL-Pro.exe')) } | Should -Throw
+    { $parseMethod.Invoke($null, [object[]]@($httpUrl, 'OmniDL-Pro.exe')) } | Should -Throw
+    { $parseMethod.Invoke($null, [object[]]@($otherHost, 'OmniDL-Pro.exe')) } | Should -Throw
+  }
+
+  It 'accepts a matching file and refuses a mismatched file under $TestDrive' {
+    $verifyMethod = $script:GitHubDownloadType.GetMethod('VerifySha256', $script:StaticFlags)
+    $work = New-TestDir
+    $rightFile = [string](Join-Path $work 'right.bin')
+    $wrongFile = [string](Join-Path $work 'wrong.bin')
+    [System.IO.File]::WriteAllBytes($rightFile, [System.Text.Encoding]::UTF8.GetBytes('hello'))
+    [System.IO.File]::WriteAllBytes($wrongFile, [System.Text.Encoding]::UTF8.GetBytes('hello!'))
+
+    $expectedHex = '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824'
+    $verifyMethod.Invoke($null, [object[]]@($rightFile, $expectedHex)) | Should -BeTrue
+    $verifyMethod.Invoke($null, [object[]]@($rightFile, "sha256:$expectedHex")) | Should -BeTrue
+    $verifyMethod.Invoke($null, [object[]]@($wrongFile, $expectedHex)) | Should -BeFalse
+    $verifyMethod.Invoke($null, [object[]]@($rightFile, ('0' * 64))) | Should -BeFalse
   }
 }
 

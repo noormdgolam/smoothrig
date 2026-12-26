@@ -50,5 +50,20 @@ Check "switching off works $err" ([string]::IsNullOrEmpty($err))
 Check 'the task is gone' (-not (Get-ScheduledTask -TaskName 'SmoothRig Weekly' -ErrorAction SilentlyContinue))
 Check 'the copy and its folder are gone' (-not (Test-Path -LiteralPath (Split-Path $copy)))
 
+Write-Host '3. Toolbox download from GitHub'
+$flags = [Reflection.BindingFlags]'Public,NonPublic,Static'
+$gh = [Reflection.Assembly]::LoadFile($Exe).GetType('SmoothRig.GitHubDownload', $true)
+$none = [Threading.CancellationToken]::None
+$asset = $gh.GetMethod('GetLatestAsset', $flags).Invoke($null, [object[]]@('noormdgolam/OmniDL', 'OmniDL-Pro.exe', $none))
+$target = Join-Path $env:PUBLIC 'smoothrig-download\OmniDL-Pro.exe'
+$gh.GetMethod('DownloadAsset', $flags).Invoke($null, [object[]]@($asset, [string]$target, $null, $none))
+$hash = $asset.GetType().GetField('Sha256').GetValue($asset)
+Check "the file is there and its SHA-256 is right ($($hash.Substring(0, 12))...)" ((Test-Path $target) -and (Get-FileHash $target).Hash -eq $hash)
+$asset.GetType().GetField('Sha256').SetValue($asset, [string]('0' * 64))
+$refused = $false
+try { $gh.GetMethod('DownloadAsset', $flags).Invoke($null, [object[]]@($asset, [string]$target, $null, $none)) } catch { $refused = $_.Exception.ToString() -match 'SHA-256' }
+Check 'a file with a wrong checksum is refused' $refused
+Check 'the good file is still there, no half file is left' ((Get-FileHash $target).Hash -eq $hash -and -not (Test-Path "$target.part"))
+
 if ($script:bad) { Write-Host "$script:bad check(s) failed"; exit 1 }
 Write-Host 'All smoke checks passed'
