@@ -1,0 +1,12 @@
+*.exe
+*.log
+*.pdb
+SHA256SUMS.txt
+settings.ini
+platform-tools/
+bin/
+obj/
+.vs/
+*.jks
+*.pfx
+.env

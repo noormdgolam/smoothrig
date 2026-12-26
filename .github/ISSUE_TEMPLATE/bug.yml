@@ -1,0 +1,50 @@
+name: Bug report
+description: Report a problem or unexpected behaviour in SmoothRig.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: SmoothRig version
+      description: Version number, release tag, or commit hash if built from source.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows version
+      options:
+        - Windows 11
+        - Windows 10
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page affected
+      description: Which of the 13 pages were you using?
+      placeholder: "Custom Clean"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Describe what you clicked or ran.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behaviour
+      description: Tell us what you expected to happen and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log output or error message
+      description: Paste any log lines from the window or %APPDATA%\SmoothRig\last-auto-clean.log.
+      render: text

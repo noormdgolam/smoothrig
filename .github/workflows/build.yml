@@ -1,0 +1,60 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and unit tests
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        shell: powershell
+        run: .\build.ps1
+      - name: Test
+        shell: powershell
+        env:
+          APP_EXE: ${{ github.workspace }}\SmoothRig.exe
+        run: |
+          if (-not (Get-Module -ListAvailable Pester | Where-Object { $_.Version -ge [version]'5.0' })) {
+            Install-Module Pester -MinimumVersion 5.0 -Force -Scope CurrentUser -SkipPublisherCheck
+          }
+          Import-Module Pester -MinimumVersion 5.0 -Force
+          $cfg = New-PesterConfiguration
+          $cfg.Run.Path = 'tests'
+          $cfg.Run.Exit = $true
+          $cfg.Output.Verbosity = 'Detailed'
+          Invoke-Pester -Configuration $cfg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmoothRig
+          path: SmoothRig.exe
+
+  # A real clean, a real schedule and every page opened, on a machine that is thrown away afterwards.
+  smoke:
+    name: Real run on a disposable machine
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        shell: powershell
+        run: .\build.ps1
+      - name: Open every page
+        shell: powershell
+        run: .\tests\smoke\screenshots.ps1 -Exe .\SmoothRig.exe -Out screenshots
+      - name: Clean and schedule for real
+        shell: powershell
+        run: .\tests\smoke\smoke.ps1 -Exe .\SmoothRig.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots

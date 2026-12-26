@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest an improvement, clean item, or small feature for SmoothRig.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What would you like to add or change?
+      description: Describe the feature in plain language.
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page affected
+      description: Which page does this belong on, if any?
+      placeholder: "Custom Clean"
+  - type: textarea
+    id: safety
+    attributes:
+      label: Safety and reversibility
+      description: If this cleans files or changes a Windows setting, explain what happens if something goes wrong and how it can be undone.
