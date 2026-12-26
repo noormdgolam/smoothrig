@@ -162,7 +162,7 @@ namespace SmoothRig
             if (!string.IsNullOrEmpty(displayVer))
                 name = name + " " + displayVer;
             if (!string.IsNullOrEmpty(build))
-                name = name + " (Build " + build + (!string.IsNullOrEmpty(ubr) ? "." + ubr : "") + ")";
+                name = name + "\nBuild " + build + (!string.IsNullOrEmpty(ubr) ? "." + ubr : "");
 
             return name;
         }
@@ -279,7 +279,7 @@ namespace SmoothRig
                         try
                         {
                             object temp = TryProp(rc, "Temperature");
-                            if (temp != null) info.Temperature = Convert.ToInt32(temp) + " \u00B0C";
+                            if (temp != null && Convert.ToInt32(temp) > 0) info.Temperature = Convert.ToInt32(temp) + " \u00B0C";
 
                             object wear = TryProp(rc, "Wear");
                             if (wear != null) info.Wear = Convert.ToInt32(wear) + "%";

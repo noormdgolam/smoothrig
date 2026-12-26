@@ -11,7 +11,7 @@ Keep your Windows PC running smoothly.
 
 [Download SmoothRig.exe from the latest release](https://github.com/noormdgolam/smoothrig/releases/latest)
 
-![SmoothRig](docs/screenshot.png)
+![A tour of the 13 pages of SmoothRig](docs/tour.gif)
 
 </div>
 
