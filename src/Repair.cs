@@ -60,7 +60,7 @@ namespace SmoothRig
                 {
                     Id = "dism",
                     Name = "Repair the Windows image",
-                    Description = "Checks the Windows component store and repairs damaged files using Windows Update (DISM).",
+                    Description = "Repairs damaged Windows components with files from Windows Update (DISM).",
                     ConfirmMessage = "Checks the Windows system image for corruption and downloads clean replacement files from Windows Update if needed.\n\nThis can take several minutes. No restart is usually needed.",
                     RestartNeeded = false,
                     Steps = new List<RepairStep>

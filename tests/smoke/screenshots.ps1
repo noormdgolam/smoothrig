@@ -27,6 +27,10 @@ for ($first = 0; $first -lt $Pages; $first += 4) {
     $bmp = New-Object System.Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $dc = $g.GetHdc(); [void][Shot]::PrintWindow($h, $dc, 2); $g.ReleaseHdc($dc); $g.Dispose()
+    # the invisible resize border around a window comes out black
+    $edge = 8
+    $cut = $bmp.Clone((New-Object System.Drawing.Rectangle $edge, 0, ($bmp.Width - 2 * $edge), ($bmp.Height - $edge)), $bmp.PixelFormat)
+    $bmp.Dispose(); $bmp = $cut
     $bmp.Save((Join-Path (Resolve-Path $Out) ('page-{0:00}.png' -f $b.Page)), [System.Drawing.Imaging.ImageFormat]::Png)
     $bmp.Dispose()
     Write-Host "page $($b.Page): $($b.Process.MainWindowTitle), answers: $($b.Process.Responding)"

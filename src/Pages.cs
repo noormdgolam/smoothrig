@@ -510,7 +510,7 @@ namespace SmoothRig
         {
             toolboxEntries = ToolboxCatalog.Build();
             toolboxList = NewList(false, true,
-                "Name", 175, "What it is for", 300, "Licence", 95, "Winget ID", 220, "Status", 110);
+                "Name", 155, "What it is for", 275, "Licence", 85, "Winget ID", 225, "Status", 95);
             toolboxList.MultiSelect = false;
             toolboxList.SelectedIndexChanged += delegate { UpdateToolboxButtons(); };
 
@@ -549,7 +549,7 @@ namespace SmoothRig
 
             UpdateToolboxButtons();
 
-            return Page("Toolbox", "Well-known open-source tools for jobs this program does not do itself, installed on demand via winget or official GitHub releases.",
+            return Page("Toolbox", "Well-known open-source programs for the jobs SmoothRig does not do itself. Installed only when you ask.",
                 new Control[] { Toolbar(toolboxInstallBtn, toolboxLaunchBtn, toolboxOpenBtn, toolboxRefreshBtn), Spacer(12) },
                 Card(toolboxList, 1), Spacer(10), logCard, Spacer(4), toolboxStatus);
         }

@@ -49,7 +49,9 @@ jobs:
         run: .\build.ps1
       - name: Open every page
         shell: powershell
-        run: .\tests\smoke\screenshots.ps1 -Exe .\SmoothRig.exe -Out screenshots
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
+          .\tests\smoke\screenshots.ps1 -Exe .\SmoothRig.exe -Out screenshots
       - name: Clean and schedule for real
         shell: powershell
         run: .\tests\smoke\smoke.ps1 -Exe .\SmoothRig.exe

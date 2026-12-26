@@ -85,6 +85,12 @@ namespace SmoothRig
             catch (Exception ex) { AppendError(report, "Volumes: " + ex.Message); }
 
             try { report.Batteries = ReadBatteries(); }
+            catch (ManagementException ex)
+            {
+                // A PC without a battery often has no battery classes at all. That is not a fault.
+                if (ex.ErrorCode != ManagementStatus.InvalidClass && ex.ErrorCode != ManagementStatus.NotSupported)
+                    AppendError(report, "Battery WMI: " + ex.Message);
+            }
             catch (Exception ex) { AppendError(report, "Battery WMI: " + ex.Message); }
 
             return report;

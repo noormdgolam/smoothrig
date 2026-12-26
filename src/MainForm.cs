@@ -116,8 +116,8 @@ namespace SmoothRig
             var page = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Padding = new Padding(S(32), S(20), S(32), S(20)) };
             var all = new List<Control>
             {
-                new Label { Text = title, Font = Theme.Semi(18f), ForeColor = Theme.Text, Height = S(46), TextAlign = ContentAlignment.MiddleLeft },
-                new Label { Text = subtitle, ForeColor = Theme.Muted, Height = S(40) }
+                new Label { Text = title, Font = Theme.Semi(18f), ForeColor = Theme.Text, Height = S(46), TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false },
+                new Label { Text = subtitle, ForeColor = Theme.Muted, Height = S(40), UseMnemonic = false }
             };
             all.AddRange(tops);
             Stack(page, body, all.ToArray(), bottoms);
@@ -143,7 +143,7 @@ namespace SmoothRig
 
         static Label NewLabel(string text, int height)
         {
-            return new Label { Text = text, ForeColor = Theme.Muted, Height = S(height), TextAlign = ContentAlignment.MiddleLeft };
+            return new Label { Text = text, ForeColor = Theme.Muted, Height = S(height), TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
         }
 
         static CheckBox NewCheck(string text, bool on)
@@ -881,7 +881,7 @@ namespace SmoothRig
             chkPhoneRestart.CheckedChanged += delegate { Settings.SetBool("phoneRestart", chkPhoneRestart.Checked); };
             chkPhoneWifi = NewCheck("Allow cleaning over Wi-Fi next time (no cable)", Settings.GetBool("phoneWifi", true));
             chkPhoneWifi.CheckedChanged += delegate { Settings.SetBool("phoneWifi", chkPhoneWifi.Checked); };
-            phoneInfo = NewLabel("", 24);
+            phoneInfo = NewLabel("", 40);
             phoneLog = NewLog();
             phoneLog.Text = "Press Clean Phone to clear app caches and close background apps on your Android phone." + Environment.NewLine +
                             "The first time, connect the phone with a USB cable and turn on USB debugging (Developer options)." + Environment.NewLine +

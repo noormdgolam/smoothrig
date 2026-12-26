@@ -17,7 +17,7 @@ namespace SmoothRig
     // Cleans an Android phone over ADB (USB debugging on). Nothing is uninstalled, so it is safe to run often.
     static class PhoneCleaner
     {
-        public const string MissingAdbMessage = "Android platform-tools is needed to clean a phone, available from https://developer.android.com/tools/releases/platform-tools";
+        public const string MissingAdbMessage = "To clean a phone, first get Android platform-tools from https://developer.android.com/tools/releases/platform-tools";
 
         public static string Adb
         {
